@@ -17,7 +17,7 @@ import json
 import os
 import queue
 import threading
-from typing import Any, Literal, cast, overload
+from typing import Any, Literal, Never, cast, overload
 import uuid
 import warnings
 
@@ -27,6 +27,7 @@ from etcd3gw import exceptions
 from etcd3gw.lease import Lease
 from etcd3gw.lock import Lock
 from etcd3gw.types import Event
+from etcd3gw.types import JSONValue
 from etcd3gw.types import KeyValue
 from etcd3gw.types import Member
 from etcd3gw.types import RangeResponse
@@ -159,17 +160,33 @@ class Etcd3Client:
         return self.base_url + self.api_path + path.lstrip("/")
 
     def post(
-        self, url: str, *args: Any, json: Any = None, **kwargs: Any
-    ) -> Any:
+        self,
+        url: str,
+        *args: Never,
+        json: JSONValue = None,
+        data: str | bytes | None = None,
+        **kwargs: Never,
+    ) -> dict[str, Any]:
         """helper method for HTTP POST
 
-        :param args:
-        :param kwargs:
-        :return: json response
+        :param url:
+        :param json: JSON request body
+        :param data: serialized request body
+        :return: JSON response object
         """
+        if args or kwargs:
+            # TODO(stephenfin): Remove this warning and the args/kwargs
+            # arguments in a future version
+            warnings.warn(
+                "Found unknown argument. This is either a bug in the caller "
+                "or a bug/missing feature in etcd3gw.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         try:
-            resp = self.session.post(  # type: ignore[misc]
-                url, *args, json=json, timeout=self.timeout, **kwargs
+            resp = self.session.post(
+                url, data=data, json=json, timeout=self.timeout
             )
         except requests.exceptions.Timeout as ex:
             raise exceptions.ConnectionTimeoutError(str(ex))
@@ -182,7 +199,7 @@ class Etcd3Client:
         if resp.status_code != requests.codes['ok']:
             raise exceptions.Etcd3Exception(resp.text, resp.reason)
 
-        return resp.json()
+        return cast(dict[str, object], resp.json())
 
     def status(self) -> StatusResponse:
         """Status gets the status of the etcd cluster member.
@@ -211,7 +228,7 @@ class Etcd3Client:
         result = self.post(
             self.get_url("/lease/grant"), json={"TTL": ttl, "ID": 0}
         )
-        return Lease(int(result['ID']), client=self)
+        return Lease(int(cast(str, result['ID'])), client=self)
 
     def lock(self, id: str | None = None, ttl: int = DEFAULT_TIMEOUT) -> Lock:
         """Create a Lock object given an ID and timeout
@@ -316,7 +333,7 @@ class Etcd3Client:
         max_mod_revision: int | None = None,
         min_create_revision: int | None = None,
         max_create_revision: int | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> list[bytes]: ...
 
     @overload
@@ -339,7 +356,7 @@ class Etcd3Client:
         max_mod_revision: int | None = None,
         min_create_revision: int | None = None,
         max_create_revision: int | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> list[tuple[bytes, KeyValue]]: ...
 
     def get(
@@ -361,7 +378,7 @@ class Etcd3Client:
         max_mod_revision: int | None = None,
         min_create_revision: int | None = None,
         max_create_revision: int | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> list[bytes] | list[tuple[bytes, KeyValue]]:
         """Range gets the keys in the range from the key-value store.
 
@@ -538,7 +555,7 @@ class Etcd3Client:
         *,
         range_end: str | None = None,
         prev_kv: bool | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> bool:
         """DeleteRange deletes the given range from the key-value store.
 
@@ -611,7 +628,7 @@ class Etcd3Client:
         range_end: str | None = None,
         watch_id: int | None = None,
         fragment: bool | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> tuple[Iterator[Event], Callable[[], None]]:
         """Watch a key.
 
@@ -674,7 +691,7 @@ class Etcd3Client:
         prev_kv: bool | None = None,
         watch_id: int | None = None,
         fragment: bool | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> tuple[Iterator[Event], Callable[[], None]]:
         """The same as ``watch``, but watches a range of keys with a prefix.
 
@@ -710,7 +727,7 @@ class Etcd3Client:
         range_end: str | None = None,
         watch_id: int | None = None,
         fragment: bool | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> Event:
         """Watch a key and stops after the first event.
 
@@ -761,7 +778,7 @@ class Etcd3Client:
         prev_kv: bool | None = None,
         watch_id: int | None = None,
         fragment: bool | None = None,
-        **kwargs: Any,
+        **kwargs: Never,
     ) -> Event:
         """Watches a range of keys with a prefix, similar to watch_once.
 

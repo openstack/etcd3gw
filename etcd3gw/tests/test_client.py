@@ -148,8 +148,9 @@ class TestEtcd3Gateway(base.TestCase):
                 [
                     mock.call(
                         'http://127.0.0.1:2379/v3/maintenance/status',
-                        timeout=None,
+                        data=None,
                         json={},
+                        timeout=None,
                     )
                 ]
             )
@@ -167,8 +168,9 @@ class TestEtcd3Gateway(base.TestCase):
                 [
                     mock.call(
                         'http://127.0.0.1:2379/v3/maintenance/status',
-                        timeout=60,
+                        data=None,
                         json={},
+                        timeout=60,
                     )
                 ]
             )
@@ -182,8 +184,9 @@ class TestEtcd3Gateway(base.TestCase):
                 [
                     mock.call(
                         'http://127.0.0.1:2379/v3/maintenance/status',
-                        timeout=60,
+                        data=None,
                         json={},
+                        timeout=60,
                     )
                 ]
             )
@@ -199,8 +202,9 @@ class TestEtcd3Gateway(base.TestCase):
                 [
                     mock.call(
                         'http://127.0.0.1:2379/v3/maintenance/status',
-                        timeout=None,
+                        data=None,
                         json={},
+                        timeout=None,
                     )
                 ]
             )

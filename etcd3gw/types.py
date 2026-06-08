@@ -12,7 +12,8 @@
 
 from __future__ import annotations
 
-from typing import Any, NotRequired, Required, TypedDict
+from collections.abc import Mapping, Sequence
+from typing import Any, NotRequired, Required, TypeAlias, TypedDict
 
 """Types for responses returned by etcd3.
 
@@ -20,6 +21,16 @@ Note that ``int64``/``uint64`` fields are serialised as JSON strings by the
 gRPC-gateway, while ``bytes`` fields are base64-encoded. We handle this at the
 call site.
 """
+
+JSONValue: TypeAlias = (
+    str
+    | int
+    | float
+    | bool
+    | None
+    | Mapping[str, "JSONValue"]
+    | Sequence["JSONValue"]
+)
 
 
 class KeyValue(TypedDict):
