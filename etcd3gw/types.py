@@ -10,17 +10,19 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from __future__ import annotations
-
-from collections.abc import Mapping, Sequence
-from typing import Any, NotRequired, Required, TypeAlias, TypedDict
-
 """Types for responses returned by etcd3.
 
 Note that ``int64``/``uint64`` fields are serialised as JSON strings by the
 gRPC-gateway, while ``bytes`` fields are base64-encoded. We handle this at the
 call site.
 """
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, NotRequired, Required, TypeAlias, TypedDict
+
+# Shared types
 
 JSONValue: TypeAlias = (
     str
@@ -57,22 +59,7 @@ class KeyValue(TypedDict):
     lease: NotRequired[str]
 
 
-class Event(TypedDict):
-    """An etcd event as returned by the gRPC-gateway streaming API.
-
-    See ``Event`` in
-    https://github.com/etcd-io/etcd/blob/main/api/mvccpb/kv.proto for the
-    canonical proto definition.
-
-    ``kv`` is always present. ``type`` is absent for PUT events (proto3 JSON
-    omits the default enum value of 0) and set to ``"DELETE"`` for delete
-    events. ``prev_kv`` is only present when the watcher was created with the
-    ``prev_kv`` option and requires etcd >= 3.1.
-    """
-
-    kv: Required[KeyValue]
-    type: NotRequired[str]
-    prev_kv: NotRequired[KeyValue]
+# Key-value API
 
 
 class RangeResponse(TypedDict):
@@ -91,6 +78,75 @@ class RangeResponse(TypedDict):
     kvs: NotRequired[list[KeyValue]]
     more: NotRequired[bool]
     count: NotRequired[str]
+
+
+# Transaction API
+
+
+class TxnResponse(TypedDict):
+    """Response from a transaction operation.
+
+    See https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical ``TxnResponse`` proto definition.
+
+    ``header`` is always present. ``succeeded`` is absent when ``False``
+    (proto3 JSON omits the default boolean value). ``responses`` is absent when
+    the list is empty.
+    """
+
+    header: Required[dict[str, Any]]
+    succeeded: NotRequired[bool]
+    # it would be nice to type this but it's pretty complicated
+    # https://etcd.io/docs/v3.6/learning/api/#transaction
+    responses: NotRequired[list[Any]]
+
+
+# Watch API
+
+
+class Event(TypedDict):
+    """An etcd event as returned by the gRPC-gateway streaming API.
+
+    See ``Event`` in
+    https://github.com/etcd-io/etcd/blob/main/api/mvccpb/kv.proto for the
+    canonical proto definition.
+
+    ``kv`` is always present. ``type`` is absent for PUT events (proto3 JSON
+    omits the default enum value of 0) and set to ``"DELETE"`` for delete
+    events. ``prev_kv`` is only present when the watcher was created with the
+    ``prev_kv`` option and requires etcd >= 3.1.
+    """
+
+    kv: Required[KeyValue]
+    type: NotRequired[str]
+    prev_kv: NotRequired[KeyValue]
+
+
+class WatchResponse(TypedDict):
+    """A streaming response chunk from the watch API.
+
+    See ``WatchResponse`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+
+    ``header`` is always present. All other fields are absent when their
+    proto3 default values apply: ``created``, ``canceled``, and ``fragment``
+    when ``False``; ``watch_id`` and ``compact_revision`` when zero;
+    ``cancel_reason`` when the empty string; ``events`` when the list is
+    empty.
+    """
+
+    header: Required[dict[str, Any]]
+    watch_id: NotRequired[str]
+    created: NotRequired[bool]
+    canceled: NotRequired[bool]
+    compact_revision: NotRequired[str]
+    cancel_reason: NotRequired[str]
+    fragment: NotRequired[bool]
+    events: NotRequired[list[Event]]
+
+
+# Maintenance API
 
 
 class StatusResponse(TypedDict):
@@ -120,6 +176,9 @@ class StatusResponse(TypedDict):
     isLearner: NotRequired[bool]
 
 
+# Cluster API
+
+
 class Member(TypedDict):
     """An etcd cluster member.
 
@@ -138,45 +197,3 @@ class Member(TypedDict):
     peerURLs: NotRequired[list[str]]
     clientURLs: NotRequired[list[str]]
     isLearner: NotRequired[bool]
-
-
-class TxnResponse(TypedDict):
-    """Response from a transaction operation.
-
-    See https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
-    for the canonical ``TxnResponse`` proto definition.
-
-    ``header`` is always present. ``succeeded`` is absent when ``False``
-    (proto3 JSON omits the default boolean value). ``responses`` is absent when
-    the list is empty.
-    """
-
-    header: Required[dict[str, Any]]
-    succeeded: NotRequired[bool]
-    # it would be nice to type this but it's pretty complicated
-    # https://etcd.io/docs/v3.6/learning/api/#transaction
-    responses: NotRequired[list[Any]]
-
-
-class WatchResponse(TypedDict):
-    """A streaming response chunk from the watch API.
-
-    See ``WatchResponse`` in
-    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
-    for the canonical proto definition.
-
-    ``header`` is always present. All other fields are absent when their
-    proto3 default values apply: ``created``, ``canceled``, and ``fragment``
-    when ``False``; ``watch_id`` and ``compact_revision`` when zero;
-    ``cancel_reason`` when the empty string; ``events`` when the list is
-    empty.
-    """
-
-    header: Required[dict[str, Any]]
-    watch_id: NotRequired[str]
-    created: NotRequired[bool]
-    canceled: NotRequired[bool]
-    compact_revision: NotRequired[str]
-    cancel_reason: NotRequired[str]
-    fragment: NotRequired[bool]
-    events: NotRequired[list[Event]]
