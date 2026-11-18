@@ -359,6 +359,29 @@ class Etcd3Client:
         **kwargs: Never,
     ) -> list[tuple[bytes, KeyValue]]: ...
 
+    @overload
+    def get(
+        self,
+        key: str | bytes,
+        metadata: bool = False,
+        sort_order: Literal['none', 'ascend', 'descend'] | None = None,
+        sort_target: (
+            Literal['key', 'version', 'create', 'mod', 'value'] | None
+        ) = None,
+        *,
+        range_end: str | None = None,
+        limit: int | None = None,
+        revision: int | None = None,
+        serializable: bool | None = None,
+        keys_only: bool | None = None,
+        count_only: bool | None = None,
+        min_mod_revision: int | None = None,
+        max_mod_revision: int | None = None,
+        min_create_revision: int | None = None,
+        max_create_revision: int | None = None,
+        **kwargs: Never,
+    ) -> list[bytes] | list[tuple[bytes, KeyValue]]: ...
+
     def get(
         self,
         key: str | bytes,
