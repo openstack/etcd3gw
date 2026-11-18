@@ -12,7 +12,10 @@
 
 from typing import TYPE_CHECKING, TypedDict, cast
 
+from etcd3gw.types import LeaseKeepAliveRequest
 from etcd3gw.types import LeaseKeepAliveResponse
+from etcd3gw.types import LeaseRevokeRequest
+from etcd3gw.types import LeaseTimeToLiveRequest
 from etcd3gw.types import LeaseTimeToLiveResponse
 from etcd3gw.utils import _decode
 
@@ -44,9 +47,9 @@ class Lease:
         asynchronous HTTP request, please define a `callback` function
         to be invoked when receiving the response.
 
-        :return:
+        :return: ``True`` if the lease was successfully revoked.
         """
-        payload = {"ID": self.id}
+        payload: LeaseRevokeRequest = {"ID": self.id}
         self.client.post(self.client.get_url("/kv/lease/revoke"), json=payload)
         return True
 
@@ -57,9 +60,10 @@ class Lease:
         asynchronous HTTP request, please define a `callback` function
         to be invoked when receiving the response.
 
-        :return:
+        :return: Remaining time to live in seconds, or ``-1`` if the lease
+            no longer exists.
         """
-        payload = {"ID": self.id}
+        payload: LeaseTimeToLiveRequest = {"ID": self.id}
         result = cast(
             LeaseTimeToLiveResponse,
             self.client.post(
@@ -75,12 +79,12 @@ class Lease:
         streaming keep alive responses from the server to the client.
         This method makes a synchronous HTTP request by default.
 
-        :return: New time to live is seconds, or ``-1`` is the lease has
+        :return: New time to live in seconds, or ``-1`` if the lease has
             expired and the TTL field is absent from the response, according
             to the etcd documentation.
             https://etcd.io/docs/v3.5/dev-guide/apispec/swagger/rpc.swagger.json
         """
-        payload = {"ID": self.id}
+        payload: LeaseKeepAliveRequest = {"ID": self.id}
         result = cast(
             _LeaseKeepAliveStreamChunk,
             self.client.post(
@@ -92,9 +96,10 @@ class Lease:
     def keys(self) -> list[bytes]:
         """Get the keys associated with this lease.
 
-        :return:
+        :return: List of decoded keys as bytes, or an empty list if no keys
+            are attached to the lease.
         """
-        payload = {"ID": self.id, "keys": True}
+        payload: LeaseTimeToLiveRequest = {"ID": self.id, "keys": True}
         result = cast(
             LeaseTimeToLiveResponse,
             self.client.post(

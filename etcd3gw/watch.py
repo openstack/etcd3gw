@@ -21,6 +21,9 @@ import warnings
 import requests
 
 from etcd3gw.types import Event
+from etcd3gw.types import JSONValue
+from etcd3gw.types import WatchCreateRequest
+from etcd3gw.types import WatchRequest
 from etcd3gw.types import WatchResponse
 from etcd3gw.utils import _decode
 from etcd3gw.utils import _encode
@@ -99,7 +102,7 @@ class Watcher:
         :param fragment: split large watch responses into multiple smaller
             responses (etcd >= 3.4)
         """
-        create_watch: dict[str, Any] = {'key': _encode(key)}
+        create_watch: WatchCreateRequest = {'key': _encode(key)}
 
         if start_revision is not None:
             create_watch['start_revision'] = start_revision
@@ -125,9 +128,11 @@ class Watcher:
                 DeprecationWarning,
             )
 
-        create_request = {"create_request": create_watch}
+        create_request: WatchRequest = {"create_request": create_watch}
         self._response = client.session.post(
-            client.get_url('/watch'), json=create_request, stream=True
+            client.get_url('/watch'),
+            json=cast(JSONValue, create_request),
+            stream=True,
         )
 
         clazz = _get_threadpool_executor()

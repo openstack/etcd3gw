@@ -135,6 +135,41 @@ class TestEtcd3Gateway(base.TestCase):
             "http://[::1]:2379/v3/lease/grant", client.get_url("/lease/grant")
         )
 
+    def test_client_post(self):
+        client = Etcd3Client(api_path='/v3/')
+        with mock.patch.object(client.session, 'post') as mock_post:
+            mock_post.return_value.status_code = 200
+            mock_post.return_value.json.return_value = {'ID': '123'}
+            result = client.post(
+                client.get_url('/lease/grant'), json={'TTL': 5}
+            )
+
+        self.assertEqual({'ID': '123'}, result)
+        mock_post.assert_called_once_with(
+            client.get_url('/lease/grant'),
+            data=None,
+            json={'TTL': 5},
+            timeout=None,
+        )
+
+    def test_client_post_deprecated_args(self):
+        client = Etcd3Client(api_path='/v3/')
+        url = client.get_url('/maintenance/status')
+        with mock.patch.object(client.session, 'post') as mock_post:
+            mock_post.return_value.status_code = 200
+            mock_post.return_value.json.return_value = {}
+            with self.assertWarns(DeprecationWarning) as warning:
+                client.post(url, 'ignored', json={})  # type: ignore[arg-type]
+            self.assertEqual(__file__, warning.filename)
+
+            with self.assertWarns(DeprecationWarning):
+                client.post(url, ignored=True, json={})  # type: ignore[arg-type]
+
+        self.assertEqual(
+            [mock.call(url, data=None, json={}, timeout=None)] * 2,
+            mock_post.call_args_list,
+        )
+
     def test_client_status(self):
         client = Etcd3Client(host="127.0.0.1", api_path='/v3/')
         with mock.patch.object(client, "session") as mock_session:

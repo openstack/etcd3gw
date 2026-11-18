@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import uuid
 
 from etcd3gw import exceptions
+from etcd3gw.types import TxnRequest
 from etcd3gw.utils import _encode
 from etcd3gw.utils import DEFAULT_TIMEOUT
 from etcd3gw.utils import LOCK_PREFIX
@@ -56,7 +57,7 @@ class Lock:
 
         base64_key = _encode(self.key)
         base64_value = _encode(self._uuid)
-        txn = {
+        txn: TxnRequest = {
             'compare': [
                 {
                     'key': base64_key,
@@ -86,7 +87,7 @@ class Lock:
         base64_key = _encode(self.key)
         base64_value = _encode(self._uuid)
 
-        txn = {
+        txn: TxnRequest = {
             'compare': [
                 {
                     'key': base64_key,

@@ -12,12 +12,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 import json
 import os
 import queue
 import threading
-from typing import Any, Literal, Never, cast, overload
+from typing import Literal, Never, cast, overload
 import uuid
 import warnings
 
@@ -26,13 +26,18 @@ import requests
 from etcd3gw import exceptions
 from etcd3gw.lease import Lease
 from etcd3gw.lock import Lock
+from etcd3gw.types import DeleteRangeRequest
 from etcd3gw.types import Event
 from etcd3gw.types import JSONValue
 from etcd3gw.types import KeyValue
+from etcd3gw.types import LeaseGrantRequest
 from etcd3gw.types import LeaseGrantResponse
 from etcd3gw.types import Member
+from etcd3gw.types import PutRequest
+from etcd3gw.types import RangeRequest
 from etcd3gw.types import RangeResponse
 from etcd3gw.types import StatusResponse
+from etcd3gw.types import TxnRequest
 from etcd3gw.types import TxnResponse
 from etcd3gw.utils import _decode
 from etcd3gw.utils import _encode
@@ -160,14 +165,17 @@ class Etcd3Client:
         """
         return self.base_url + self.api_path + path.lstrip("/")
 
+    # TODO(stephenfin): Use Mapping[str, JSONValue] | None with closed request
+    # TypedDicts and remove the cast below once
+    # https://github.com/python/mypy/issues/22512 is fixed.
     def post(
         self,
         url: str,
         *args: Never,
-        json: JSONValue = None,
+        json: Mapping[str, object] | None = None,
         data: str | bytes | None = None,
         **kwargs: Never,
-    ) -> dict[str, Any]:
+    ) -> dict[str, object]:
         """helper method for HTTP POST
 
         :param url:
@@ -187,7 +195,10 @@ class Etcd3Client:
 
         try:
             resp = self.session.post(
-                url, data=data, json=json, timeout=self.timeout
+                url,
+                data=data,
+                json=cast(JSONValue, json),
+                timeout=self.timeout,
             )
         except requests.exceptions.Timeout as ex:
             raise exceptions.ConnectionTimeoutError(str(ex))
@@ -226,7 +237,7 @@ class Etcd3Client:
         :param ttl: timeout
         :return: Lease object
         """
-        payload = {"TTL": ttl, "ID": 0}
+        payload: LeaseGrantRequest = {"TTL": ttl, "ID": 0}
         result = cast(
             LeaseGrantResponse,
             self.post(self.get_url("/lease/grant"), json=payload),
@@ -265,7 +276,7 @@ class Etcd3Client:
         """
         base64_key = _encode(key)
         base64_value = _encode(value)
-        payload: dict[str, Any] = {
+        payload: TxnRequest = {
             'compare': [
                 {
                     'key': base64_key,
@@ -307,7 +318,7 @@ class Etcd3Client:
         :param lease:
         :return: boolean
         """
-        payload: dict[str, Any] = {
+        payload: PutRequest = {
             "key": _encode(key),
             "value": _encode(value),
         }
@@ -431,7 +442,7 @@ class Etcd3Client:
                 '"version", "create", "mod" or "value"'
             )
 
-        payload: dict[str, Any] = {
+        payload: RangeRequest = {
             "key": _encode(key),
             "sort_order": order,
             "sort_target": target,
@@ -466,7 +477,8 @@ class Etcd3Client:
                 "or a bug/missing feature in etcd3gw.",
                 DeprecationWarning,
             )
-            payload.update(kwargs)
+            # Preserve deprecated support for fields outside the typed request.
+            cast(dict[str, object], payload).update(kwargs)
 
         result = cast(
             RangeResponse, self.post(self.get_url("/kv/range"), json=payload)
@@ -551,7 +563,7 @@ class Etcd3Client:
         base64_key = _encode(key)
         base64_initial_value = _encode(initial_value)
         base64_new_value = _encode(new_value)
-        txn = {
+        txn: TxnRequest = {
             'compare': [
                 {
                     'key': base64_key,
@@ -594,7 +606,7 @@ class Etcd3Client:
         :param prev_kv: if set, return the deleted key-value pairs
         :return: ``True`` if any key was deleted, ``False`` otherwise
         """
-        payload: dict[str, Any] = {
+        payload: DeleteRangeRequest = {
             "key": _encode(key),
         }
         if range_end is not None:
@@ -610,7 +622,8 @@ class Etcd3Client:
                 "or a bug/missing feature in etcd3gw.",
                 DeprecationWarning,
             )
-            payload.update(kwargs)
+            # Preserve deprecated support for fields outside the typed request.
+            cast(dict[str, object], payload).update(kwargs)
 
         result = self.post(self.get_url("/kv/deleterange"), json=payload)
         if 'deleted' in result:
@@ -623,12 +636,7 @@ class Etcd3Client:
             key_prefix, range_end=_increment_last_byte(key_prefix)
         )
 
-    # NOTE(stephenfin): It would be nice to type txn better but it's pretty
-    # complicated
-    #
-    # https://github.com/etcd-io/etcd/blob/release-3.6/api/etcdserverpb/rpc.proto#L659-L672
-    # https://etcd.io/docs/v3.6/learning/api/#transaction
-    def transaction(self, txn: dict[str, Any]) -> TxnResponse:
+    def transaction(self, txn: TxnRequest) -> TxnResponse:
         """Txn processes multiple requests in a single transaction.
 
         A txn request increments the revision of the key-value store and

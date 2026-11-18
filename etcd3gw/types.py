@@ -10,11 +10,15 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-"""Types for responses returned by etcd3.
+"""Types for etcd3 requests and responses.
 
-Note that ``int64``/``uint64`` fields are serialised as JSON strings by the
-gRPC-gateway, while ``bytes`` fields are base64-encoded. We handle this at the
+Request ``bytes`` fields contain base64-encoded strings. The gRPC-gateway
+accepts both numbers and strings for ``int64``/``uint64`` request fields, but
+serializes them as strings in responses. Response bytes are decoded at the
 call site.
+
+See https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+for the canonical request and response definitions.
 """
 
 from __future__ import annotations
@@ -62,6 +66,60 @@ class KeyValue(TypedDict):
 # Key-value API
 
 
+class RangeRequest(TypedDict):
+    """A range request with an encoded key and optional range/filter fields.
+
+    See ``RangeRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    key: Required[str]
+    range_end: NotRequired[str]
+    limit: NotRequired[int | str]
+    revision: NotRequired[int | str]
+    sort_order: NotRequired[int | Literal['NONE', 'ASCEND', 'DESCEND']]
+    sort_target: NotRequired[
+        int | Literal['KEY', 'VERSION', 'CREATE', 'MOD', 'VALUE']
+    ]
+    serializable: NotRequired[bool]
+    keys_only: NotRequired[bool]
+    count_only: NotRequired[bool]
+    min_mod_revision: NotRequired[int | str]
+    max_mod_revision: NotRequired[int | str]
+    min_create_revision: NotRequired[int | str]
+    max_create_revision: NotRequired[int | str]
+
+
+class PutRequest(TypedDict):
+    """A put request. Key and value are base64-encoded strings.
+
+    See ``PutRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    key: Required[str]
+    value: NotRequired[str]
+    lease: NotRequired[int | str]
+    prev_kv: NotRequired[bool]
+    ignore_value: NotRequired[bool]
+    ignore_lease: NotRequired[bool]
+
+
+class DeleteRangeRequest(TypedDict):
+    """A delete request with an encoded key and optional range end.
+
+    See ``DeleteRangeRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    key: Required[str]
+    range_end: NotRequired[str]
+    prev_kv: NotRequired[bool]
+
+
 class RangeResponse(TypedDict):
     """Response from a range (get) operation.
 
@@ -106,6 +164,35 @@ class Compare(TypedDict):
     lease: NotRequired[int | str]
 
 
+class RequestOp(TypedDict, total=False):
+    """A transaction operation. Set exactly one request field.
+
+    See ``RequestOp`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+
+    The protobuf oneof constraint is not enforced by this TypedDict.
+    """
+
+    request_range: RangeRequest
+    request_put: PutRequest
+    request_delete_range: DeleteRangeRequest
+    request_txn: TxnRequest
+
+
+class TxnRequest(TypedDict, total=False):
+    """A transaction, including comparisons and possibly nested operations.
+
+    See ``TxnRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    compare: list[Compare]
+    success: list[RequestOp]
+    failure: list[RequestOp]
+
+
 class TxnResponse(TypedDict):
     """Response from a transaction operation.
 
@@ -125,6 +212,52 @@ class TxnResponse(TypedDict):
 
 
 # Lease API
+
+
+class LeaseGrantRequest(TypedDict, total=False):
+    """A lease grant request; an omitted or zero ID is assigned by etcd.
+
+    See ``LeaseGrantRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    TTL: int | str
+    ID: int | str
+
+
+class LeaseRevokeRequest(TypedDict):
+    """A request to revoke a lease.
+
+    See ``LeaseRevokeRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    ID: int | str
+
+
+class LeaseTimeToLiveRequest(TypedDict):
+    """A lease query, optionally including the attached keys.
+
+    See ``LeaseTimeToLiveRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    ID: Required[int | str]
+    keys: NotRequired[bool]
+
+
+class LeaseKeepAliveRequest(TypedDict):
+    """A request to refresh a lease.
+
+    See ``LeaseKeepAliveRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    ID: int | str
 
 
 class LeaseGrantResponse(TypedDict):
@@ -178,6 +311,35 @@ class LeaseKeepAliveResponse(TypedDict):
 
 
 # Watch API
+
+
+class WatchCreateRequest(TypedDict):
+    """A watch creation request with base64-encoded key/range fields.
+
+    See ``WatchCreateRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    key: Required[str]
+    range_end: NotRequired[str]
+    start_revision: NotRequired[int | str]
+    progress_notify: NotRequired[bool]
+    filters: NotRequired[list[Literal['NOPUT', 'NODELETE']]]
+    prev_kv: NotRequired[bool]
+    watch_id: NotRequired[int | str]
+    fragment: NotRequired[bool]
+
+
+class WatchRequest(TypedDict):
+    """The watch creation envelope used by :class:`etcd3gw.watch.Watcher`.
+
+    See ``WatchRequest`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+    """
+
+    create_request: WatchCreateRequest
 
 
 class Event(TypedDict):
