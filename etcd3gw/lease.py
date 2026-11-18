@@ -10,12 +10,20 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict, cast
 
+from etcd3gw.types import LeaseKeepAliveResponse
+from etcd3gw.types import LeaseTimeToLiveResponse
 from etcd3gw.utils import _decode
 
 if TYPE_CHECKING:
     from etcd3gw import client as _client_module
+
+
+class _LeaseKeepAliveStreamChunk(TypedDict):
+    """Outer envelope for a response from the keepalive streaming API."""
+
+    result: LeaseKeepAliveResponse
 
 
 class Lease:
@@ -38,9 +46,8 @@ class Lease:
 
         :return:
         """
-        self.client.post(
-            self.client.get_url("/kv/lease/revoke"), json={"ID": self.id}
-        )
+        payload = {"ID": self.id}
+        self.client.post(self.client.get_url("/kv/lease/revoke"), json=payload)
         return True
 
     def ttl(self) -> int:
@@ -52,8 +59,12 @@ class Lease:
 
         :return:
         """
-        result = self.client.post(
-            self.client.get_url("/kv/lease/timetolive"), json={"ID": self.id}
+        payload = {"ID": self.id}
+        result = cast(
+            LeaseTimeToLiveResponse,
+            self.client.post(
+                self.client.get_url("/kv/lease/timetolive"), json=payload
+            ),
         )
         return int(result['TTL'])
 
@@ -64,13 +75,17 @@ class Lease:
         streaming keep alive responses from the server to the client.
         This method makes a synchronous HTTP request by default.
 
-        :return: returns new TTL for lease. If lease was already expired then
-            TTL field is absent in response and the function returns -1
-            according to etcd documentation.
+        :return: New time to live is seconds, or ``-1`` is the lease has
+            expired and the TTL field is absent from the response, according
+            to the etcd documentation.
             https://etcd.io/docs/v3.5/dev-guide/apispec/swagger/rpc.swagger.json
         """
-        result = self.client.post(
-            self.client.get_url("/lease/keepalive"), json={"ID": self.id}
+        payload = {"ID": self.id}
+        result = cast(
+            _LeaseKeepAliveStreamChunk,
+            self.client.post(
+                self.client.get_url("/lease/keepalive"), json=payload
+            ),
         )
         return int(result['result'].get('TTL', -1))
 
@@ -79,9 +94,13 @@ class Lease:
 
         :return:
         """
-        result = self.client.post(
-            self.client.get_url("/kv/lease/timetolive"),
-            json={"ID": self.id, "keys": True},
+        payload = {"ID": self.id, "keys": True}
+        result = cast(
+            LeaseTimeToLiveResponse,
+            self.client.post(
+                self.client.get_url("/kv/lease/timetolive"),
+                json=payload,
+            ),
         )
         keys = result['keys'] if 'keys' in result else []
         return [_decode(key) for key in keys]

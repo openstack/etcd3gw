@@ -20,7 +20,7 @@ call site.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, NotRequired, Required, TypeAlias, TypedDict
+from typing import Any, Literal, NotRequired, Required, TypeAlias, TypedDict
 
 # Shared types
 
@@ -83,6 +83,29 @@ class RangeResponse(TypedDict):
 # Transaction API
 
 
+class Compare(TypedDict):
+    """A transaction comparison. Set the field corresponding to ``target``.
+
+    See ``Compare`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+
+    The protobuf oneof constraint is not enforced by this TypedDict.
+    """
+
+    key: Required[str]
+    range_end: NotRequired[str]
+    result: NotRequired[int | Literal['EQUAL', 'GREATER', 'LESS', 'NOT_EQUAL']]
+    target: NotRequired[
+        int | Literal['VERSION', 'CREATE', 'MOD', 'VALUE', 'LEASE']
+    ]
+    version: NotRequired[int | str]
+    create_revision: NotRequired[int | str]
+    mod_revision: NotRequired[int | str]
+    value: NotRequired[str]
+    lease: NotRequired[int | str]
+
+
 class TxnResponse(TypedDict):
     """Response from a transaction operation.
 
@@ -99,6 +122,59 @@ class TxnResponse(TypedDict):
     # it would be nice to type this but it's pretty complicated
     # https://etcd.io/docs/v3.6/learning/api/#transaction
     responses: NotRequired[list[Any]]
+
+
+# Lease API
+
+
+class LeaseGrantResponse(TypedDict):
+    """Response from granting a lease.
+
+    See ``LeaseGrantResponse`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+
+    ``TTL`` and ``error`` are omitted when zero and empty, respectively.
+    """
+
+    header: Required[dict[str, object]]
+    ID: Required[str]
+    TTL: NotRequired[str]
+    error: NotRequired[str]
+
+
+class LeaseTimeToLiveResponse(TypedDict):
+    """Response from querying a lease.
+
+    See ``LeaseTimeToLiveResponse`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+
+    Integer fields are JSON strings. ``TTL`` and ``grantedTTL`` are omitted
+    when zero. ``keys`` contains base64-encoded strings and is omitted when
+    empty or when keys were not requested.
+    """
+
+    header: Required[dict[str, object]]
+    ID: Required[str]
+    TTL: NotRequired[str]
+    grantedTTL: NotRequired[str]
+    keys: NotRequired[list[str]]
+
+
+class LeaseKeepAliveResponse(TypedDict):
+    """A keepalive response, wrapped in ``result`` by the streaming API.
+
+    See ``LeaseKeepAliveResponse`` in
+    https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto
+    for the canonical proto definition.
+
+    ``TTL`` is omitted when zero, including when the lease has expired.
+    """
+
+    header: Required[dict[str, object]]
+    ID: Required[str]
+    TTL: NotRequired[str]
 
 
 # Watch API

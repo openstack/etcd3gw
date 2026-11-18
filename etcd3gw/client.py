@@ -29,6 +29,7 @@ from etcd3gw.lock import Lock
 from etcd3gw.types import Event
 from etcd3gw.types import JSONValue
 from etcd3gw.types import KeyValue
+from etcd3gw.types import LeaseGrantResponse
 from etcd3gw.types import Member
 from etcd3gw.types import RangeResponse
 from etcd3gw.types import StatusResponse
@@ -225,10 +226,12 @@ class Etcd3Client:
         :param ttl: timeout
         :return: Lease object
         """
-        result = self.post(
-            self.get_url("/lease/grant"), json={"TTL": ttl, "ID": 0}
+        payload = {"TTL": ttl, "ID": 0}
+        result = cast(
+            LeaseGrantResponse,
+            self.post(self.get_url("/lease/grant"), json=payload),
         )
-        return Lease(int(cast(str, result['ID'])), client=self)
+        return Lease(int(result['ID']), client=self)
 
     def lock(self, id: str | None = None, ttl: int = DEFAULT_TIMEOUT) -> Lock:
         """Create a Lock object given an ID and timeout
